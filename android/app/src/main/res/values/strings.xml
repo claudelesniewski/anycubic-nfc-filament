@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anycubic NFC Writer</string>
+    <string name="btn_write">Write NFC Tag</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="status_waiting">Ready — tap an NTAG213 sticker to the back of your phone…</string>
+    <string name="status_success">✓ Tag written successfully!</string>
+</resources>

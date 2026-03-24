@@ -148,43 +148,6 @@ def _add_filament_args(parser: argparse.ArgumentParser) -> None:
 # Export format generators
 # ---------------------------------------------------------------------------
 
-def _to_flipper_nfc(spool_data: SpoolData) -> str:
-    """
-    Render a Flipper Zero NTAG213 .nfc file from spool page data.
-
-    The Flipper Zero can write this file to any blank NTAG213 sticker via
-    NFC > Saved > <file> > Write. Pages 0-3 are left as zeros (management
-    pages the tag already has); the printer only cares about pages 4-39.
-    """
-    lines = [
-        "Filetype: Flipper NFC device",
-        "Version: 4",
-        "# Device type can be ISO14443-3A, ISO14443-3B, ISO14443-4A, ISO14443-4B, ISO15693-3, FeliCa",
-        "Device type: ISO14443-3A",
-        "# UID is common for all formats",
-        "UID: 00 00 00 00 00 00 00",
-        "ATQA: 00 44",
-        "SAK: 00",
-        "# ISO14443-3A specific data",
-        "Data format version: 2",
-        "# Mifare Ultralight specific data",
-        "Signature: " + " ".join(["00"] * 32),
-        "Mifare version: 00 04 04 02 01 00 11 03",
-        "Counter 0: 0",
-        "Tearing 0: BD",
-        "Counter 1: 0",
-        "Tearing 1: BD",
-        "Counter 2: 0",
-        "Tearing 2: BD",
-        f"Pages total: {len(spool_data.pages)}",
-    ]
-    for i, page in enumerate(spool_data.pages):
-        hex_bytes = " ".join(f"{b:02X}" for b in page)
-        lines.append(f"Page {i}: {hex_bytes}")
-    lines.append("Failed authentication attempts: 0")
-    return "\n".join(lines)
-
-
 def _to_hex_table(spool_data: SpoolData) -> str:
     """
     Render a human-readable page-by-page hex table.
@@ -223,10 +186,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     spool_data.set_spool_specs(specs)
 
     fmt = args.format
-    if fmt == "flipper":
-        content = _to_flipper_nfc(spool_data)
-        default_ext = ".nfc"
-    elif fmt == "hex":
+    if fmt == "hex":
         content = _to_hex_table(spool_data)
         default_ext = ".txt"
     elif fmt == "binary":
@@ -254,11 +214,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     print(f"  Color   : {color_str}")
     print(f"  Nozzle  : {ra.get('nozzle_min')}–{ra.get('nozzle_max')} °C")
     print(f"  Bed     : {specs['bed_min']}–{specs['bed_max']} °C")
-    if fmt == "flipper":
-        print()
-        print("To write: copy the .nfc file to your Flipper Zero SD card under /nfc/,")
-        print("then use NFC > Saved > <file> > Write.")
-    elif fmt == "hex":
+    if fmt == "hex":
         print()
         print("To write: open NFC Tools Pro on your phone, tap More > Write blocks,")
         print("and enter each page's hex bytes as shown in the table (pages 4–39 only).")
@@ -365,8 +321,9 @@ def start_cli() -> None:
         prog="anycubic-nfc",
         description=(
             "Anycubic NFC Filament Tag Tool\n\n"
-            "Generate NFC tag files for phone-based writing (no PC reader needed),\n"
-            "or read/write/dump tags directly with a compatible PC NFC reader."
+            "Use the Android app (android/) to write tags directly from your phone.\n"
+            "Or use 'generate' to produce a hex reference file, and 'write/read/dump'\n"
+            "for direct access via a compatible PC NFC reader (ACR122U, ACR1252U, ACR1552U)."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -385,17 +342,16 @@ def start_cli() -> None:
         description=(
             "Generate an NFC tag data file from filament specs without any hardware.\n\n"
             "Formats:\n"
-            "  flipper  Flipper Zero .nfc file — write via NFC > Saved > <file> > Write\n"
-            "  hex      Human-readable page table — for NFC Tools Pro 'Write blocks'\n"
-            "  binary   Raw binary blob (180 bytes)\n\n"
+            "  hex     Human-readable page table — for NFC Tools Pro 'Write blocks'\n"
+            "  binary  Raw binary blob (180 bytes)\n\n"
             "Example:\n"
-            "  anycubic-nfc generate --preset PETG --color '#00aaff' --format flipper"
+            "  anycubic-nfc generate --preset PETG --color '#00aaff' --format hex"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _add_filament_args(gen)
-    gen.add_argument("--format", choices=["flipper", "hex", "binary"], default="flipper",
-                     help="Output format (default: flipper)")
+    gen.add_argument("--format", choices=["hex", "binary"], default="hex",
+                     help="Output format: hex (human-readable table) or binary (raw 180 bytes). Default: hex")
     gen.add_argument("--output", type=str, default=None, metavar="FILE",
                      help="Output file path (default: auto-named from filament type)")
     gen.set_defaults(func=cmd_generate)
