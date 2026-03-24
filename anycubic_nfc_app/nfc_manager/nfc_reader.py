@@ -1,10 +1,17 @@
 import threading
 import time
-from typing import List, Optional
+from typing import Any, List, Optional
 
-from smartcard.CardConnection import CardConnection
-from smartcard.System import readers
-from smartcard.reader.Reader import Reader
+try:
+    from smartcard.CardConnection import CardConnection
+    from smartcard.System import readers
+    from smartcard.reader.Reader import Reader
+    _SMARTCARD_AVAILABLE = True
+except ImportError:
+    _SMARTCARD_AVAILABLE = False
+    CardConnection = Any  # type: ignore[assignment,misc]
+    readers = None  # type: ignore[assignment]
+    Reader = Any  # type: ignore[assignment,misc]
 
 
 class CardData:
@@ -48,6 +55,11 @@ class NFCReader:
         """
         Create an instance
         """
+        if not _SMARTCARD_AVAILABLE:
+            raise ImportError(
+                "pyscard is required for hardware NFC operations. "
+                "Install it with: pip install pyscard"
+            )
         self.waiting_for_tag: bool = False
         self.reader: Optional[Reader] = self._get_reader()
         checker_thread = threading.Thread(target=self.update_connection_state)
